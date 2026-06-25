@@ -65,9 +65,10 @@ def hello():
         conn.close()
     except Exception as e:
         print(f"Database logging failed: {e}")
-        return f"Hello World! This page has been viewed {count} times. (Database log failed but app survived!)"
+        return f"[V2 Production Engine] Viewed {count} times. (Database log failed!)"
     
-    return f"Hello World! This page has been viewed {count} times.\n"
+    # Updated output message text string
+    return f"[V2 Production Engine] Hello from Docker Compose! This page has been viewed {count} times.\n"
 
 if __name__ == "__main__":
     init_db()
