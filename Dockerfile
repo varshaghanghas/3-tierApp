@@ -1,20 +1,41 @@
-# base python image
-FROM python:3.11-alpine
+# --- STAGE 1: Build and Wheel Compilation ---
+FROM python:3.12-slim AS builder
 
-# install build dependencies for Postgresql adapter
-RUN apk add --no-cache gcc musl-dev postgresql-dev
-
-# Working dir
 WORKDIR /app
 
-# Install app dependencies
-RUN pip install --no-cache-dir flask psycopg2-binary redis
+# Install native system build requirements needed for certain Python wheels
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    libpq-dev \
+    && rm -rf /var/lib/apt/lists/*
 
-# copy the application source code
-COPY app.py .
+# Copy your dependency configurations
+COPY requirements.txt .
 
-# expose internal port
+# Build wheels into a local wheelhouse directory to avoid dirtying system paths
+RUN pip wheel --no-cache-dir --no-deps --wheel-dir /app/wheels -r requirements.txt
+
+
+# --- STAGE 2: Lightweight Production Deployment Runtime ---
+FROM python:3.12-slim
+
+WORKDIR /app
+
+# Install runtime-only system dependencies (like libpq for PostgreSQL connectivity)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libpq5 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Grab the pre-compiled Python wheels from the builder stage
+COPY --from=builder /app/wheels /app/wheels
+COPY --from=builder /app/requirements.txt .
+
+# Install the dependencies instantly from your local compiled wheels
+RUN pip install --no-cache-dir /app/wheels/*
+
+# Copy your actual application files into the production path
+COPY . .
+
 EXPOSE 5000
 
-# start the flask dev server
 CMD ["python", "app.py"]
